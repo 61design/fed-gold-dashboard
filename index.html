@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>美联储利率 · 黄金走势 · 宏观仪表盘</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;1,6..72,300&family=Barlow:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --ink: #1a1a1a;
+  --ink2: #444;
+  --ink3: #888;
+  --ink4: #bbb;
+  --paper: #faf9f7;
+  --paper2: #f3f1ee;
+  --paper3: #eae8e4;
+  --accent-blue: #1a4e8a;
+  --accent-gold: #b8860b;
+  --accent-gold-light: #d4a017;
+  --accent-red: #c0392b;
+  --accent-green: #2e7d32;
+  --accent-orange: #c25c00;
+  --border: rgba(0,0,0,0.08);
+  --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  --font-display: 'Newsreader', Georgia, serif;
+  --font-body: 'Barlow', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius: 6px;
+  --radius-lg: 10px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--font-body);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* ── Layout ── */
+.page { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+/* ── Masthead ── */
+.masthead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding-bottom: 1rem;
+  border-bottom: 1.5px solid var(--ink);
+  margin-bottom: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.masthead-left h1 {
+  font-family: var(--font-display);
+  font-size: clamp(22px, 3.5vw, 32px);
+  font-weight: 300;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.masthead-left .sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink3);
+  letter-spacing: 0.06em;
+  margin-top: 4px;
+}
+.masthead-right {
+  text-align: right;
+}
+.last-updated {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink3);
+  letter-spacing: 0.04em;
+}
+.status-dot {
+  display: inline-block;
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent-green);
+  margin-right: 5px;
+  animation: pulse 2s infinite;
+  vertical-align: middle;
+}
+@keyframes pulse {
+  0%,100% { opacity:1; } 50% { opacity:0.4; }
+}
+
+/* ── Loading overlay ── */
+#loading {
+  position: fixed; inset: 0;
+  background: var(--paper);
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px;
+  z-index: 100;
+  transition: opacity 0.4s;
+}
+#loading.hidden { opacity: 0; pointer-events: none; }
+.loading-text {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink3);
+  letter-spacing: 0.08em;
+}
+.loading-bar-wrap { width: 200px; height: 2px; background: var(--paper3); border-radius: 1px; }
+.loading-bar { height: 100%; width: 0%; background: var(--accent-gold); border-radius: 1px; transition: width 0.4s ease; }
+
+/* ── Metric strip ── */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--paper3);
+  border: 1px solid var(--paper3);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin: 1.25rem 0;
+}
+.metric {
+  background: var(--paper);
+  padding: 14px 16px;
+  position: relative;
+}
+.metric-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.metric-value {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 300;
+  color: var(--ink);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.metric-value.up { color: var(--accent-red); }
+.metric-value.gold { color: var(--accent-gold); }
+.metric-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink3);
+  margin-top: 4px;
+}
+
+/* ── Chart card ── */
+.chart-card {
+  background: var(--paper);
+  border: 1px solid var(--paper3);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem 1.5rem;
+  margin-bottom: 1.25rem;
+  box-shadow: var(--shadow);
+}
+.card-header { margin-bottom: 1rem; }
+.card-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--ink);
+  margin-bottom: 3px;
+}
+.card-desc {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink3);
+  letter-spacing: 0.04em;
+}
+.legend {
+  display: flex; flex-wrap: wrap; gap: 12px;
+  margin-bottom: 14px;
+}
+.legend-item {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 11px; color: var(--ink2);
+  font-family: var(--font-mono);
+}
+.legend-line { width: 22px; height: 2.5px; border-radius: 2px; }
+.chart-wrap { position: relative; width: 100%; height: 340px; }
+
+/* ── Events section ── */
+.events-card {
+  background: var(--paper);
+  border: 1px solid var(--paper3);
+  border-radius: var(--radius-lg);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow);
+  margin-bottom: 1.25rem;
+}
+
+.filter-strip {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.filter-btn {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  padding: 4px 10px;
+  border: 1px solid var(--paper3);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink3);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.filter-btn:hover { border-color: var(--ink3); color: var(--ink2); }
+.filter-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+.event-row {
+  display: grid;
+  grid-template-columns: 68px 52px 1fr;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--paper3);
+  align-items: start;
+  animation: fadeIn 0.2s ease;
+}
+.event-row:last-child { border-bottom: none; }
+@keyframes fadeIn { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform:none; } }
+.event-date-col {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink3);
+  padding-top: 2px;
+}
+.event-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  padding: 2px 6px;
+  border-radius: 2px;
+  text-align: center;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tag-crisis { background: #fdecea; color: #7b1f1f; border: 1px solid #f5c6c6; }
+.tag-hike   { background: #fef3e2; color: #7a4500; border: 1px solid #f5d9a8; }
+.tag-cut    { background: #e8f5e9; color: #1b5e20; border: 1px solid #b8ddb8; }
+.tag-shock  { background: #fce4ec; color: #6a1535; border: 1px solid #f4b8cc; }
+
+.event-body { }
+.event-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-bottom: 2px;
+}
+.event-detail { font-size: 12px; color: var(--ink2); line-height: 1.5; }
+.event-gold {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent-gold);
+  margin-top: 3px;
+}
+
+/* ── Gold mini chart card ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin-bottom: 1.25rem; }
+
+/* ── Footer ── */
+.footer {
+  border-top: 1px solid var(--paper3);
+  padding-top: 1rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.footer-note {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink4);
+}
+.footer-note a { color: var(--ink3); text-decoration: none; }
+.footer-note a:hover { text-decoration: underline; }
+
+/* Error state */
+.error-msg {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-red);
+  padding: 8px 0;
+}
+
+/* Responsive */
+@media (max-width: 700px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .two-col { grid-template-columns: 1fr; }
+  .event-row { grid-template-columns: 58px 44px 1fr; gap: 6px; }
+}
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loading">
+  <div class="loading-text">FETCHING LIVE DATA</div>
+  <div class="loading-bar-wrap"><div class="loading-bar" id="loadBar"></div></div>
+</div>
+
+<div class="page">
+
+  <!-- Masthead -->
+  <div class="masthead">
+    <div class="masthead-left">
+      <h1>美联储利率 · 黄金走势</h1>
+      <div class="sub">FED FUNDS RATE &amp; GOLD PRICE · 2000–PRESENT · LIVE DATA</div>
+    </div>
+    <div class="masthead-right">
+      <div class="last-updated"><span class="status-dot"></span><span id="updateTime">加载中…</span></div>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics">
+    <div class="metric">
+      <div class="metric-label">当前联储利率</div>
+      <div class="metric-value" id="mRate">—</div>
+      <div class="metric-sub" id="mRateDate">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">历史峰值利率</div>
+      <div class="metric-value up" id="mPeak">—</div>
+      <div class="metric-sub" id="mPeakDate">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">黄金现价</div>
+      <div class="metric-value gold" id="mGold">—</div>
+      <div class="metric-sub" id="mGoldChange">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">黄金年内涨幅</div>
+      <div class="metric-value gold" id="mGoldYTD">—</div>
+      <div class="metric-sub" id="mGoldYTDSub">vs 年初</div>
+    </div>
+  </div>
+
+  <!-- Main Chart -->
+  <div class="chart-card">
+    <div class="card-header">
+      <div class="card-title">联邦基金利率与黄金价格 — 历史走势</div>
+      <div class="card-desc">蓝色折线：联储利率（左轴）｜金色面积：黄金价格（右轴）｜悬停查看数值</div>
+    </div>
+    <div class="legend">
+      <div class="legend-item"><div class="legend-line" style="background:var(--accent-blue)"></div>联邦基金利率</div>
+      <div class="legend-item"><div class="legend-line" style="background:var(--accent-gold)"></div>黄金价格 (USD/oz)</div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="mainChart" role="img" aria-label="2000年至今美联储利率与黄金价格走势双轴折线图"></canvas>
+    </div>
+    <div id="chartError" class="error-msg" style="display:none">图表数据加载失败，请刷新重试</div>
+  </div>
+
+  <!-- Two mini charts -->
+  <div class="two-col">
+    <div class="chart-card" style="margin-bottom:0">
+      <div class="card-header">
+        <div class="card-title">利率变化速率</div>
+        <div class="card-desc">每次FOMC会议调整幅度 (bp)</div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="rateChangeChart"></canvas>
+      </div>
+    </div>
+    <div class="chart-card" style="margin-bottom:0">
+      <div class="card-header">
+        <div class="card-title">黄金近5年走势</div>
+        <div class="card-desc">月度均价 · FRED GOLDAMGBD228NLBM</div>
+      </div>
+      <div class="chart-wrap" style="height:200px">
+        <canvas id="gold5yChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Events -->
+  <div class="events-card">
+    <div class="card-header">
+      <div class="card-title">重大事件时间轴</div>
+      <div class="card-desc">影响利率决策与黄金价格的关键历史节点</div>
+    </div>
+    <div class="filter-strip">
+      <button class="filter-btn active" onclick="filterEvents('all',this)">ALL</button>
+      <button class="filter-btn" onclick="filterEvents('crisis',this)">危机</button>
+      <button class="filter-btn" onclick="filterEvents('hike',this)">加息</button>
+      <button class="filter-btn" onclick="filterEvents('cut',this)">降息</button>
+      <button class="filter-btn" onclick="filterEvents('shock',this)">冲击</button>
+    </div>
+    <div id="eventList"></div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="footer-note">数据来源：<a href="https://fred.stlouisfed.org" target="_blank">FRED · St. Louis Fed</a> &nbsp;|&nbsp; <a href="https://goldapi.io" target="_blank">GoldAPI.io</a></div>
+    <div class="footer-note">每日自动更新 · 页面由 GitHub Pages 托管</div>
+  </div>
+
+</div>
+
+<script src="config.js"></script>
+<script>
+/* ─────────────────────────────────────────────
+   EVENTS DATA — edit in config.js or here
+   ───────────────────────────────────────────── */
+const EVENTS = window.CUSTOM_EVENTS || [
+  { date:'2001-01', type:'cut',    title:'科网泡沫后开始大幅降息',         desc:'纳斯达克崩盘，美联储从6.5%连续降息至1%，货币宽松持续两年。',         gold:'黄金从$270底部开启长期牛市' },
+  { date:'2001-09', type:'crisis', title:'9·11恐怖袭击',                  desc:'全球市场震荡，美联储紧急降息，叠加已有宽松周期，流动性极度充裕。',   gold:'避险需求骤升，黄金加速上涨' },
+  { date:'2004-06', type:'hike',   title:'2004–2006 加息周期启动',        desc:'经济过热+通胀压力，美联储从1%连续17次加息至5.25%。',              gold:'黄金在加息中温和上涨至$700' },
+  { date:'2007-08', type:'crisis', title:'次贷危机爆发',                   desc:'房地产泡沫破裂，贝尔斯登、雷曼兄弟相继倒闭，金融系统告急。',         gold:'黄金2008年突破$1000关口' },
+  { date:'2008-12', type:'cut',    title:'零利率时代 (ZIRP) + 多轮QE',   desc:'利率降至0–0.25%，QE1/2/3累计购债数万亿，史无前例的宽松。',        gold:'黄金2011年创历史新高$1920' },
+  { date:'2015-12', type:'hike',   title:'2015–2018 渐进加息',            desc:'时隔9年首次加息，节奏缓慢，利率升至2.25%–2.50%。',               gold:'黄金震荡回落至$1100–$1300区间' },
+  { date:'2020-03', type:'crisis', title:'COVID-19 大流行',               desc:'疫情冲击，美联储两次紧急降息共150bp至零，启动无限量QE。',          gold:'2020年8月黄金冲高$2075创纪录' },
+  { date:'2022-03', type:'hike',   title:'2022年激进加息周期',             desc:'通胀飙升至40年高位9.1%，美联储11次加息共525bp至5.25%–5.50%。', gold:'短期承压后因地缘风险强劲反弹' },
+  { date:'2023-03', type:'crisis', title:'硅谷银行等银行连续倒闭',          desc:'高利率下流动性危机，多家中型银行倒闭，美联储被迫介入救市。',         gold:'避险买盘重返$2000以上' },
+  { date:'2024-09', type:'cut',    title:'2024年降息周期开启',             desc:'通胀受控，美联储9月开启降息，年内累计100bp。',                     gold:'黄金突破$2500，年末逼近$2700' },
+  { date:'2025-01', type:'shock',  title:'特朗普关税政策 · 贸易战升级',    desc:'对等关税引发全球贸易战担忧，美联储暂停降息保持观望，不确定性激增。',  gold:'黄金避险买盘强劲突破$3200' },
+];
+
+/* ─────────────────────────────────────────────
+   LOADING PROGRESS
+   ───────────────────────────────────────────── */
+let loadProgress = 0;
+function setLoad(pct) {
+  loadProgress = Math.max(loadProgress, pct);
+  document.getElementById('loadBar').style.width = loadProgress + '%';
+  if (loadProgress >= 100) {
+    setTimeout(() => {
+      const el = document.getElementById('loading');
+      el.classList.add('hidden');
+      setTimeout(() => el.remove(), 500);
+    }, 300);
+  }
+}
+setLoad(5);
+
+/* ─────────────────────────────────────────────
+   FRED API — Federal Funds Rate (monthly)
+   Series: FEDFUNDS
+   ───────────────────────────────────────────── */
+async function fetchFredSeries(seriesId, params = {}) {
+  const base = 'https://api.stlouisfed.org/fred/series/observations';
+  const defaults = {
+    series_id: seriesId,
+    api_key: FRED_API_KEY,
+    file_type: 'json',
+    observation_start: '2000-01-01',
+    frequency: 'm',
+    aggregation_method: 'avg',
+  };
+  const p = new URLSearchParams({ ...defaults, ...params });
+  const res = await fetch(`${base}?${p}`);
+  if (!res.ok) throw new Error(`FRED error ${res.status}`);
+  const data = await res.json();
+  return data.observations.filter(o => o.value !== '.').map(o => ({
+    date: o.date,
+    value: parseFloat(o.value)
+  }));
+}
+
+/* ─────────────────────────────────────────────
+   GOLD API — current price
+   ───────────────────────────────────────────── */
+async function fetchGoldPrice() {
+  const res = await fetch('https://www.goldapi.io/api/XAU/USD', {
+    headers: { 'x-access-token': GOLD_API_KEY, 'Content-Type': 'application/json' }
+  });
+  if (!res.ok) throw new Error(`GoldAPI error ${res.status}`);
+  return await res.json();
+}
+
+/* ─────────────────────────────────────────────
+   FRED — Gold price historical (GOLDAMGBD228NLBM)
+   ───────────────────────────────────────────── */
+async function fetchFredGold() {
+  return fetchFredSeries('GOLDAMGBD228NLBM', { frequency: 'm', aggregation_method: 'avg' });
+}
+
+/* ─────────────────────────────────────────────
+   CHART HELPERS
+   ───────────────────────────────────────────── */
+function buildMainChart(rateData, goldData) {
+  // Align on common monthly labels from 2000
+  const rateMap = Object.fromEntries(rateData.map(d => [d.date.slice(0,7), d.value]));
+  const goldMap = Object.fromEntries(goldData.map(d => [d.date.slice(0,7), d.value]));
+
+  // Generate all months 2000-01 to today
+  const labels = [], rates = [], golds = [];
+  const start = new Date('2000-01-01');
+  const now = new Date();
+  let cur = new Date(start);
+  while (cur <= now) {
+    const key = cur.toISOString().slice(0,7);
+    const displayLabel = cur.getMonth() === 0 ? String(cur.getFullYear()) : '';
+    labels.push(displayLabel || key);
+    rates.push(rateMap[key] ?? null);
+    golds.push(goldMap[key] ?? null);
+    cur.setMonth(cur.getMonth() + 1);
+  }
+
+  // Use year labels only
+  const yearLabels = [];
+  let lastYear = '';
+  const allMonths = [];
+  const st2 = new Date('2000-01-01');
+  let c2 = new Date(st2);
+  while (c2 <= now) {
+    const key = c2.toISOString().slice(0,7);
+    const yr = String(c2.getFullYear());
+    allMonths.push(key);
+    yearLabels.push(yr !== lastYear ? yr : '');
+    lastYear = yr;
+    c2.setMonth(c2.getMonth() + 1);
+  }
+
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: yearLabels,
+      datasets: [
+        {
+          label: '联邦基金利率 (%)',
+          data: rates,
+          borderColor: '#1a4e8a',
+          backgroundColor: 'rgba(26,78,138,0.06)',
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: false,
+          tension: 0.3,
+          yAxisID: 'yRate',
+          spanGaps: true,
+        },
+        {
+          label: '黄金价格 (USD/oz)',
+          data: golds,
+          borderColor: '#b8860b',
+          backgroundColor: 'rgba(184,134,11,0.10)',
+          borderWidth: 2,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+          fill: true,
+          tension: 0.3,
+          yAxisID: 'yGold',
+          spanGaps: true,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: 'rgba(250,249,247,0.97)',
+          borderColor: '#eae8e4',
+          borderWidth: 1,
+          titleColor: '#888',
+          bodyColor: '#1a1a1a',
+          titleFont: { family: 'DM Mono', size: 10 },
+          bodyFont: { family: 'DM Mono', size: 11 },
+          padding: 10,
+          callbacks: {
+            title: items => allMonths[items[0].dataIndex] || '',
+            label: ctx => {
+              if (ctx.datasetIndex === 0) return `  利率  ${ctx.parsed.y?.toFixed(2) ?? '—'}%`;
+              return `  黄金  $${ctx.parsed.y?.toLocaleString() ?? '—'}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: 'rgba(0,0,0,0.03)', drawTicks: false },
+          ticks: {
+            font: { family: 'DM Mono', size: 10 },
+            color: '#aaa',
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 14,
+          },
+          border: { display: false }
+        },
+        yRate: {
+          type: 'linear', position: 'left', min: 0, max: 8,
+          grid: { color: 'rgba(0,0,0,0.04)' },
+          ticks: { font: { family: 'DM Mono', size: 10 }, color: '#1a4e8a', callback: v => v.toFixed(1) + '%' },
+          title: { display: true, text: '利率 (%)', color: '#1a4e8a', font: { family: 'DM Mono', size: 10 } },
+          border: { display: false }
+        },
+        yGold: {
+          type: 'linear', position: 'right', min: 0,
+          grid: { drawOnChartArea: false },
+          ticks: { font: { family: 'DM Mono', size: 10 }, color: '#b8860b', callback: v => '$' + v.toLocaleString() },
+          title: { display: true, text: 'Gold (USD/oz)', color: '#b8860b', font: { family: 'DM Mono', size: 10 } },
+          border: { display: false }
+        }
+      }
+    }
+  });
+}
+
+function buildRateChangeChart(rateData) {
+  // Compute month-over-month change
+  const labels = [], changes = [], colors = [];
+  for (let i = 1; i < rateData.length; i++) {
+    const diff = parseFloat((rateData[i].value - rateData[i-1].value).toFixed(4));
+    if (Math.abs(diff) > 0.05) { // only show meaningful changes
+      labels.push(rateData[i].date.slice(0,7));
+      changes.push(Math.round(diff * 100)); // in bp
+      colors.push(diff > 0 ? 'rgba(192,57,43,0.7)' : 'rgba(46,125,50,0.7)');
+    }
+  }
+  const ctx = document.getElementById('rateChangeChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label: '利率变化 (bp)', data: changes, backgroundColor: colors, borderRadius: 2 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.parsed.y > 0 ? '+' : ''}${ctx.parsed.y} bp`
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { font: { family: 'DM Mono', size: 9 }, color: '#aaa', maxRotation: 45, autoSkip: true, maxTicksLimit: 10 }, grid: { display: false }, border: { display: false } },
+        y: { ticks: { font: { family: 'DM Mono', size: 9 }, color: '#888', callback: v => v + 'bp' }, grid: { color: 'rgba(0,0,0,0.04)' }, border: { display: false } }
+      }
+    }
+  });
+}
+
+function buildGold5yChart(goldData) {
+  const fiveYearsAgo = new Date();
+  fiveYearsAgo.setFullYear(fiveYearsAgo.getFullYear() - 5);
+  const filtered = goldData.filter(d => new Date(d.date) >= fiveYearsAgo);
+  const labels = filtered.map(d => d.date.slice(0,7));
+  const values = filtered.map(d => d.value);
+
+  const ctx = document.getElementById('gold5yChart').getContext('2d');
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: '黄金价格',
+        data: values,
+        borderColor: '#b8860b',
+        backgroundColor: ctx2 => {
+          const g = ctx2.chart.ctx.createLinearGradient(0, 0, 0, 200);
+          g.addColorStop(0, 'rgba(184,134,11,0.18)');
+          g.addColorStop(1, 'rgba(184,134,11,0)');
+          return g;
+        },
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: true,
+        tension: 0.4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `$${ctx.parsed.y.toLocaleString()}` } } },
+      scales: {
+        x: { ticks: { font: { family: 'DM Mono', size: 9 }, color: '#aaa', autoSkip: true, maxTicksLimit: 8, maxRotation: 0 }, grid: { display: false }, border: { display: false } },
+        y: { ticks: { font: { family: 'DM Mono', size: 9 }, color: '#b8860b', callback: v => '$' + v.toLocaleString() }, grid: { color: 'rgba(0,0,0,0.04)' }, border: { display: false } }
+      }
+    }
+  });
+}
+
+/* ─────────────────────────────────────────────
+   EVENTS RENDER
+   ───────────────────────────────────────────── */
+function filterEvents(type, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const list = document.getElementById('eventList');
+  const items = type === 'all' ? EVENTS : EVENTS.filter(e => e.type === type);
+  const tagClass = { crisis:'tag-crisis', hike:'tag-hike', cut:'tag-cut', shock:'tag-shock' };
+  const tagLabel = { crisis:'危机', hike:'加息', cut:'降息', shock:'冲击' };
+  list.innerHTML = [...items].reverse().map(e => `
+    <div class="event-row">
+      <div class="event-date-col">${e.date}</div>
+      <span class="event-tag ${tagClass[e.type]}">${tagLabel[e.type]}</span>
+      <div class="event-body">
+        <div class="event-title">${e.title}</div>
+        <div class="event-detail">${e.desc}</div>
+        <div class="event-gold">▸ 黄金 ${e.gold}</div>
+      </div>
+    </div>`).join('');
+}
+filterEvents('all', document.querySelector('.filter-btn.active'));
+
+/* ─────────────────────────────────────────────
+   UPDATE METRICS
+   ───────────────────────────────────────────── */
+function updateMetrics(rateData, goldLive, goldHistorical) {
+  // Current rate
+  const latest = rateData[rateData.length - 1];
+  document.getElementById('mRate').textContent = latest.value.toFixed(2) + '%';
+  document.getElementById('mRateDate').textContent = latest.date.slice(0,7) + ' 月均值';
+
+  // Peak rate
+  const peak = rateData.reduce((a, b) => b.value > a.value ? b : a);
+  document.getElementById('mPeak').textContent = peak.value.toFixed(2) + '%';
+  document.getElementById('mPeakDate').textContent = peak.date.slice(0,7);
+
+  // Gold live
+  if (goldLive) {
+    document.getElementById('mGold').textContent = '$' + Math.round(goldLive.price).toLocaleString();
+    const chg = goldLive.ch || 0;
+    const chgPct = goldLive.chp || 0;
+    document.getElementById('mGoldChange').textContent =
+      `${chg >= 0 ? '+' : ''}${chg.toFixed(1)} (${chg >= 0 ? '+' : ''}${chgPct.toFixed(2)}%) 较昨日`;
+  }
+
+  // YTD gold
+  if (goldHistorical.length > 0) {
+    const jan = goldHistorical.find(d => d.date.startsWith(new Date().getFullYear() + '-01'));
+    if (jan && goldLive?.price) {
+      const ytdPct = ((goldLive.price - jan.value) / jan.value * 100);
+      document.getElementById('mGoldYTD').textContent = (ytdPct >= 0 ? '+' : '') + ytdPct.toFixed(1) + '%';
+      document.getElementById('mGoldYTDSub').textContent = `vs ${new Date().getFullYear()}-01 均值`;
+    }
+  }
+
+  // Update time
+  document.getElementById('updateTime').textContent =
+    '数据更新于 ' + new Date().toLocaleString('zh-CN', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+/* ─────────────────────────────────────────────
+   MAIN — Orchestrate all fetches
+   ───────────────────────────────────────────── */
+async function main() {
+  try {
+    setLoad(15);
+    const [rateData, goldData, goldLive] = await Promise.allSettled([
+      fetchFredSeries('FEDFUNDS'),
+      fetchFredGold(),
+      fetchGoldPrice(),
+    ]);
+    setLoad(70);
+
+    const rates = rateData.status === 'fulfilled' ? rateData.value : [];
+    const golds = goldData.status === 'fulfilled' ? goldData.value : [];
+    const goldPrice = goldLive.status === 'fulfilled' ? goldLive.value : null;
+
+    if (rates.length && golds.length) {
+      buildMainChart(rates, golds);
+      buildRateChangeChart(rates);
+      buildGold5yChart(golds);
+      updateMetrics(rates, goldPrice, golds);
+    } else {
+      document.getElementById('chartError').style.display = 'block';
+    }
+
+    setLoad(100);
+  } catch (err) {
+    console.error('Dashboard error:', err);
+    document.getElementById('chartError').style.display = 'block';
+    setLoad(100);
+  }
+}
+
+main();
+</script>
+</body>
+</html>
